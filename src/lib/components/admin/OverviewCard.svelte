@@ -20,8 +20,8 @@
   <div class="admin-overview-head">
     <div>
       <p class="text-xs font-semibold tracking-[0.14em] text-[var(--color-accent)] uppercase">后台控制台</p>
-      <h1 class="mt-2 text-2xl font-semibold text-[var(--color-text)] lg:text-3xl">管理歌曲与愿望单</h1>
-      <p class="mt-2 text-sm text-[var(--color-text-secondary)]">维护公开歌单，处理观众提交的点歌请求。</p>
+      <h1 class="mt-2 text-2xl font-semibold text-[var(--color-text)] lg:text-3xl">管理歌曲</h1>
+      <p class="mt-2 text-sm text-[var(--color-text-secondary)]">维护公开歌单、导入网易云歌曲与页面配置。</p>
     </div>
     <div class="flex flex-wrap items-center gap-2">
       <form
@@ -30,8 +30,8 @@
         use:enhance={pendingEnhance(
           'reset',
           resetConfirmation.before({
-            title: '确认清空全部歌曲和愿望单？',
-            description: '此操作会重置歌曲、愿望单和页面配置，且不可撤销。',
+            title: '确认清空全部歌曲？',
+            description: '此操作会重置歌曲和页面配置，且不可撤销。',
             confirmLabel: '确认重置',
             tone: 'danger'
           })
@@ -68,10 +68,6 @@
     <div class="admin-stat">
       <span class="admin-stat-value">{overview.publicSongs}</span>
       <span class="admin-stat-label">公开</span>
-    </div>
-    <div class="admin-stat">
-      <span class="admin-stat-value">{overview.pendingRequests}</span>
-      <span class="admin-stat-label">待处理愿望</span>
     </div>
   </div>
 </section>
