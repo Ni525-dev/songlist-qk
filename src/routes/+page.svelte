@@ -1,14 +1,13 @@
 <script lang="ts">
   import FilterPanel from '$lib/components/public/FilterPanel.svelte';
   import Hero from '$lib/components/public/Hero.svelte';
-  import RequestForm from '$lib/components/public/RequestForm.svelte';
   import SongTable from '$lib/components/public/SongTable.svelte';
   import { matchesSongKeyword } from '$lib/songs';
   import { type SongLanguage, type SongStatus } from '$lib/types';
 
-  import type { ActionData, PageData } from './$types';
+  import type { PageData } from './$types';
 
-  let { data, form }: { data: PageData; form?: ActionData } = $props();
+  let { data }: { data: PageData } = $props();
 
   let query = $state('');
   let selectedLanguage = $state<'all' | SongLanguage>('all');
@@ -46,6 +45,4 @@
 
     <SongTable songs={filteredSongs} />
   </section>
-
-  <RequestForm {form} />
 </div>
