@@ -1,0 +1,1062 @@
+diff --git a/README.md b/README.md
+index 36c7863..3eec764 100644
+--- a/README.md
++++ b/README.md
+@@ -1,6 +1,6 @@
+ # QingKong Songlist
+ 
+-SvelteKit + Supabase 搭建的单主播歌单站。观众查歌、筛选、提交愿望单；主播后台管理曲库、导入网易云歌曲、处理请求。
++SvelteKit + Supabase 搭建的单主播歌单站。观众查歌、筛选；主播后台管理曲库、导入网易云歌曲。
+ 
+ 前台 `/` · 后台登录 `/admin/login` · 后台 `/admin`
+ 
+diff --git a/src/lib/components/Header.svelte b/src/lib/components/Header.svelte
+index 59c31b5..57e7387 100644
+--- a/src/lib/components/Header.svelte
++++ b/src/lib/components/Header.svelte
+@@ -30,7 +30,7 @@
+       </span>
+       <span class="flex min-w-0 flex-col leading-tight">
+         <span class="text-sm font-semibold text-[var(--color-text)]">QingKong Songlist</span>
+-        <span class="text-[11px] text-[var(--color-text-muted)]">单主播歌单与愿望单管理</span>
++        <span class="text-[11px] text-[var(--color-text-muted)]">单主播歌单管理</span>
+       </span>
+     </a>
+ 
+diff --git a/src/lib/components/admin/OverviewCard.svelte b/src/lib/components/admin/OverviewCard.svelte
+index fa5e50c..5d494f3 100644
+--- a/src/lib/components/admin/OverviewCard.svelte
++++ b/src/lib/components/admin/OverviewCard.svelte
+@@ -20,8 +20,8 @@
+   <div class="admin-overview-head">
+     <div>
+       <p class="text-xs font-semibold tracking-[0.14em] text-[var(--color-accent)] uppercase">后台控制台</p>
+-      <h1 class="mt-2 text-2xl font-semibold text-[var(--color-text)] lg:text-3xl">管理歌曲与愿望单</h1>
+-      <p class="mt-2 text-sm text-[var(--color-text-secondary)]">维护公开歌单，处理观众提交的点歌请求。</p>
++      <h1 class="mt-2 text-2xl font-semibold text-[var(--color-text)] lg:text-3xl">管理歌曲</h1>
++      <p class="mt-2 text-sm text-[var(--color-text-secondary)]">维护公开歌单、导入网易云歌曲与页面配置。</p>
+     </div>
+     <div class="flex flex-wrap items-center gap-2">
+       <form
+@@ -30,8 +30,8 @@
+         use:enhance={pendingEnhance(
+           'reset',
+           resetConfirmation.before({
+-            title: '确认清空全部歌曲和愿望单？',
+-            description: '此操作会重置歌曲、愿望单和页面配置，且不可撤销。',
++            title: '确认清空全部歌曲？',
++            description: '此操作会重置歌曲和页面配置，且不可撤销。',
+             confirmLabel: '确认重置',
+             tone: 'danger'
+           })
+@@ -69,10 +69,6 @@
+       <span class="admin-stat-value">{overview.publicSongs}</span>
+       <span class="admin-stat-label">公开</span>
+     </div>
+-    <div class="admin-stat">
+-      <span class="admin-stat-value">{overview.pendingRequests}</span>
+-      <span class="admin-stat-label">待处理愿望</span>
+-    </div>
+   </div>
+ </section>
+ 
+diff --git a/src/lib/components/admin/RequestListCard.svelte b/src/lib/components/admin/RequestListCard.svelte
+deleted file mode 100644
+index 3fa24a1..0000000
+--- a/src/lib/components/admin/RequestListCard.svelte
++++ /dev/null
+@@ -1,115 +0,0 @@
+-<script lang="ts">
+-  import { enhance } from '$app/forms';
+-  import { isPending, pendingEnhance } from '$lib/pending.svelte';
+-  import Icon from '$lib/components/ui/Icon.svelte';
+-  import Select from '$lib/components/ui/Select.svelte';
+-  import { formatDateTimeInShanghai } from '$lib/datetime';
+-  import { requestDecisionItems } from '$lib/select-options';
+-  import { requestStatusClasses } from '$lib/status-styles';
+-  import { requestStatusLabels, type RequestStatus, type SongRequest } from '$lib/types';
+-
+-  let { requests }: { requests: SongRequest[] } = $props();
+-
+-  type FilterKey = 'all' | RequestStatus;
+-
+-  let filter = $state<FilterKey>('all');
+-
+-  const counts = $derived({
+-    all: requests.length,
+-    pending: requests.filter((r) => r.status === 'pending').length,
+-    accepted: requests.filter((r) => r.status === 'accepted').length,
+-    refused: requests.filter((r) => r.status === 'refused').length
+-  });
+-
+-  const filtered = $derived(filter === 'all' ? requests : requests.filter((r) => r.status === filter));
+-
+-  const tabs: Array<{ key: FilterKey; label: string }> = [
+-    { key: 'all', label: '全部' },
+-    { key: 'pending', label: '待处理' },
+-    { key: 'accepted', label: '已接受' },
+-    { key: 'refused', label: '已拒绝' }
+-  ];
+-</script>
+-
+-<section class="panel-card">
+-  <div class="flex flex-wrap items-center justify-between gap-4">
+-    <h2 class="text-lg font-semibold text-[var(--color-text)]">愿望单</h2>
+-    <div class="admin-tabs-list grid w-full grid-cols-2 sm:inline-flex sm:w-auto">
+-      {#each tabs as tab}
+-        <button
+-          type="button"
+-          class="admin-tab-trigger min-w-0 justify-center"
+-          data-state={filter === tab.key ? 'active' : 'inactive'}
+-          onclick={() => (filter = tab.key)}
+-        >
+-          {tab.label} <span class="admin-tab-count">{counts[tab.key]}</span>
+-        </button>
+-      {/each}
+-    </div>
+-  </div>
+-
+-  {#if filtered.length === 0}
+-    <div class="admin-empty mt-5">
+-      {#if requests.length === 0}
+-        <p class="text-sm font-medium text-[var(--color-text-secondary)]">还没有观众提交愿望</p>
+-        <p class="mt-1 text-xs text-[var(--color-text-muted)]">前台公开链接打开后就能收到</p>
+-      {:else}
+-        <p class="text-sm font-medium text-[var(--color-text-secondary)]">当前筛选下没有结果</p>
+-        <p class="mt-1 text-xs text-[var(--color-text-muted)]">换一个状态试试</p>
+-      {/if}
+-    </div>
+-  {:else}
+-    <div class="mt-5 space-y-3">
+-      {#each filtered as item (item.id)}
+-        <details
+-          class="group rounded-[20px] border border-[var(--color-border-soft)] bg-[var(--color-surface-muted)] p-5 transition-colors open:bg-[var(--color-surface)] hover:bg-[var(--color-surface)]"
+-        >
+-          <summary class="flex cursor-pointer list-none items-center justify-between gap-4">
+-            <div class="min-w-0">
+-              <h3 class="truncate text-base font-semibold text-[var(--color-text)]">{item.songTitle}</h3>
+-              <p class="mt-1 truncate text-sm text-[var(--color-text-secondary)]">
+-                {item.artist || '未填写'} · {item.language}
+-              </p>
+-            </div>
+-            <div class="flex items-center gap-3">
+-              <span class={`status-badge ${requestStatusClasses[item.status]}`}>
+-                {requestStatusLabels[item.status]}
+-              </span>
+-              <Icon name="chevron-down" class="song-chevron" />
+-            </div>
+-          </summary>
+-
+-          <div class="mt-5 space-y-4">
+-            {#if item.message}
+-              <p class="text-sm leading-7 text-[var(--color-text-secondary)]">{item.message}</p>
+-            {/if}
+-            <div class="flex flex-wrap gap-3 text-xs text-[var(--color-text-muted)]">
+-              <span>提交者：{item.requesterName || '匿名'}</span>
+-              <span>时间：{formatDateTimeInShanghai(item.createdAt)}</span>
+-            </div>
+-
+-            {#if item.status === 'pending'}
+-              <form
+-                method="POST"
+-                action="?/updateRequestStatus"
+-                class="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+-                use:enhance={pendingEnhance(`request-${item.id}`)}
+-              >
+-                <input type="hidden" name="id" value={item.id} />
+-                <Select name="status" value="accepted" items={requestDecisionItems} triggerClass="form-field-muted" />
+-                <button
+-                  type="submit"
+-                  class="button button-primary"
+-                  disabled={isPending(`request-${item.id}`)}
+-                  data-pending={isPending(`request-${item.id}`) || undefined}
+-                >
+-                  处理愿望
+-                </button>
+-              </form>
+-            {/if}
+-          </div>
+-        </details>
+-      {/each}
+-    </div>
+-  {/if}
+-</section>
+diff --git a/src/lib/components/public/RequestForm.svelte b/src/lib/components/public/RequestForm.svelte
+deleted file mode 100644
+index a4f5be0..0000000
+--- a/src/lib/components/public/RequestForm.svelte
++++ /dev/null
+@@ -1,143 +0,0 @@
+-<script lang="ts">
+-  import { enhance } from '$app/forms';
+-  import Icon from '$lib/components/ui/Icon.svelte';
+-  import Select from '$lib/components/ui/Select.svelte';
+-  import { createLocalPending } from '$lib/pending.svelte';
+-  import { songLanguageItems } from '$lib/select-options';
+-  import type { RequestFormResult } from '$lib/types';
+-
+-  let { form }: { form?: RequestFormResult | null } = $props();
+-
+-  let celebrationDismissed = $state(false);
+-
+-  $effect(() => {
+-    if (form?.kind === 'submitted') {
+-      celebrationDismissed = false;
+-    }
+-  });
+-
+-  const submitAnother = () => {
+-    celebrationDismissed = true;
+-  };
+-
+-  const showCelebration = $derived(form?.kind === 'submitted' && !celebrationDismissed);
+-  const submittedMessage = $derived(form?.kind === 'submitted' ? form.message : '');
+-  const formValues = $derived(form?.kind === 'parsed' || form?.kind === 'error' ? form.values : null);
+-
+-  const parser = createLocalPending({ reset: false });
+-  const submitter = createLocalPending({ reset: false });
+-</script>
+-
+-<section class="request-card">
+-  <div class="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)] lg:items-start">
+-    <div>
+-      <p class="text-xs font-semibold tracking-[0.14em] text-[var(--color-accent)] uppercase">愿望单提交</p>
+-      <h2 class="mt-2 text-2xl leading-tight font-semibold text-[var(--color-text)]">想听哪首歌？</h2>
+-      <p class="mt-3 text-sm leading-6 text-[var(--color-text-secondary)]">
+-        粘贴网易云链接一键解析，或手动填写歌名与原唱。无需登录，可匿名提交。
+-      </p>
+-    </div>
+-
+-    <div>
+-      {#if showCelebration}
+-        <div class="request-success">
+-          <div class="request-success-icon">
+-            <Icon name="check" size={28} strokeWidth={2.5} />
+-          </div>
+-          <h3 class="mt-4 text-xl font-semibold text-[var(--color-text)]">愿望已提交</h3>
+-          <p class="mt-2 text-sm text-[var(--color-text-secondary)]">{submittedMessage}</p>
+-          <button type="button" class="button button-secondary mt-5" onclick={submitAnother}>再提交一条</button>
+-        </div>
+-      {:else}
+-        {#if form?.kind === 'parsed'}
+-          <div class="mb-5">
+-            <div class="alert alert-success">{form.message}</div>
+-          </div>
+-        {:else if form?.kind === 'error'}
+-          <div class="mb-5">
+-            <div class="alert alert-danger">{form.error}</div>
+-          </div>
+-        {/if}
+-
+-        <form
+-          method="POST"
+-          action="?/submitRequest"
+-          class="space-y-5"
+-          use:enhance={(input) =>
+-            (input.action.search.includes('parseRequestSong') ? parser.enhance : submitter.enhance)(input)}
+-        >
+-          <div class="netease-block">
+-            <div class="flex items-center gap-2 text-sm font-medium text-[var(--color-text)]">
+-              <Icon name="arrow-down-up" class="text-[var(--color-accent)]" />
+-              一键从网易云填充
+-            </div>
+-            <p class="mt-1 text-xs text-[var(--color-text-secondary)]">粘贴单曲链接或 ID，自动填入歌名和原唱</p>
+-
+-            <div class="mt-3 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+-              <input
+-                name="songInput"
+-                value={formValues?.songInput ?? ''}
+-                class="form-field"
+-                placeholder="https://music.163.com/#/song?id=..."
+-              />
+-              <button
+-                type="submit"
+-                formaction="?/parseRequestSong"
+-                class="button button-secondary"
+-                disabled={parser.pending}
+-                data-pending={parser.pending || undefined}
+-              >
+-                解析
+-              </button>
+-            </div>
+-          </div>
+-
+-          <div class="grid gap-4 lg:grid-cols-3">
+-            <label class="field-label">
+-              <span>歌曲名</span>
+-              <input name="songTitle" value={formValues?.songTitle ?? ''} class="form-field" placeholder="例如：群青" />
+-            </label>
+-
+-            <label class="field-label">
+-              <span>原唱</span>
+-              <input name="artist" value={formValues?.artist ?? ''} class="form-field" placeholder="例如：YOASOBI" />
+-            </label>
+-
+-            <label class="field-label">
+-              <span>语言</span>
+-              <Select name="language" required value={formValues?.language ?? '其他'} items={songLanguageItems} />
+-            </label>
+-
+-            <label class="field-label lg:col-span-3">
+-              <span>留言</span>
+-              <textarea name="message" rows="3" class="form-field" placeholder="可以说说为什么想听、适合什么场合唱。"
+-                >{formValues?.message ?? ''}</textarea
+-              >
+-            </label>
+-
+-            <label class="field-label lg:col-span-2">
+-              <span>你的昵称（可选）</span>
+-              <input
+-                name="requesterName"
+-                value={formValues?.requesterName ?? ''}
+-                class="form-field"
+-                placeholder="例如：夜猫子"
+-              />
+-            </label>
+-
+-            <div class="flex items-end">
+-              <button
+-                type="submit"
+-                class="button button-primary button-lg button-full"
+-                disabled={submitter.pending}
+-                data-pending={submitter.pending || undefined}
+-              >
+-                提交愿望单
+-              </button>
+-            </div>
+-          </div>
+-        </form>
+-      {/if}
+-    </div>
+-  </div>
+-</section>
+diff --git a/src/lib/select-options.ts b/src/lib/select-options.ts
+index 38f761a..0398a6a 100644
+--- a/src/lib/select-options.ts
++++ b/src/lib/select-options.ts
+@@ -1,18 +1,7 @@
+-import {
+-  requestDecisionOptions,
+-  requestStatusLabels,
+-  songLanguageOptions,
+-  songStatusLabels,
+-  songStatusOptions
+-} from '$lib/types';
++import { songLanguageOptions, songStatusLabels, songStatusOptions } from '$lib/types';
+ 
+ export const songLanguageItems = songLanguageOptions.map((value) => ({ value, label: value }));
+ export const songStatusItems = songStatusOptions.map((value) => ({ value, label: songStatusLabels[value] }));
+-export const requestDecisionItems = requestDecisionOptions.map((value) => ({
+-  value,
+-  label: requestStatusLabels[value]
+-}));
+-
+ export const allSongLanguageItems = [{ value: 'all', label: '全部语言' }, ...songLanguageItems];
+ export const allSongStatusItems = [{ value: 'all', label: '全部状态' }, ...songStatusItems];
+ 
+diff --git a/src/lib/server/catalog.ts b/src/lib/server/catalog.ts
+index 9f9bd27..eba7788 100644
+--- a/src/lib/server/catalog.ts
++++ b/src/lib/server/catalog.ts
+@@ -1,5 +1,4 @@
+ import { collectTags, listPublicSongs, listSongs } from '$lib/server/songs';
+-import { countPendingRequests, listRequests } from '$lib/server/requests';
+ import {
+   getSettings,
+   listSettings,
+@@ -22,15 +21,13 @@ export const getPublicCatalog = async (): Promise<PublicCatalog> => {
+ };
+ 
+ export const getAdminDashboardData = async (): Promise<AdminDashboardData> => {
+-  const [songs, requests, settings] = await Promise.all([listSongs(), listRequests(), getSettings()]);
++  const [songs, settings] = await Promise.all([listSongs(), getSettings()]);
+ 
+   return {
+     songs,
+-    requests,
+     overview: {
+       totalSongs: songs.length,
+-      publicSongs: songs.filter((song) => song.isPublic).length,
+-      pendingRequests: countPendingRequests(requests)
++      publicSongs: songs.filter((song) => song.isPublic).length
+     },
+     settings
+   };
+diff --git a/src/lib/server/form-schemas.ts b/src/lib/server/form-schemas.ts
+index ea40567..6edb4f2 100644
+--- a/src/lib/server/form-schemas.ts
++++ b/src/lib/server/form-schemas.ts
+@@ -5,7 +5,6 @@ import {
+   pageSettingsSchema,
+   playlistImportSettingsSchema,
+   playlistSongImportSchema,
+-  requestDecisionSchema,
+   songSchema
+ } from '$lib/validators';
+ 
+@@ -24,15 +23,6 @@ const playlistImportPreviewSongSchema = z.object({
+   tagsInput: formText
+ });
+ 
+-export const requestFormValuesSchema = zfd.formData({
+-  songInput: formText,
+-  songTitle: formText,
+-  artist: formText,
+-  language: formText,
+-  message: formText,
+-  requesterName: formText
+-});
+-
+ export const songPreviewFormValuesSchema = zfd.formData({
+   songInput: formText
+ });
+@@ -152,11 +142,6 @@ export const playlistImportPayloadSchema = z
+     }))
+   }));
+ 
+-export const requestDecisionFormSchema = zfd.formData({
+-  id: formText.pipe(requestDecisionSchema.shape.id),
+-  status: formText.pipe(requestDecisionSchema.shape.status)
+-});
+-
+ export const profileFormSchema = zfd
+   .formData({
+     heroTitle: formText,
+diff --git a/src/lib/server/rate-limit.ts b/src/lib/server/rate-limit.ts
+deleted file mode 100644
+index e819725..0000000
+--- a/src/lib/server/rate-limit.ts
++++ /dev/null
+@@ -1,23 +0,0 @@
+-import { supabaseAdmin } from '$lib/server/supabase';
+-
+-export const consumeRequestRateLimit = async ({
+-  clientKey,
+-  maxRequests,
+-  windowMs
+-}: {
+-  clientKey: string;
+-  maxRequests: number;
+-  windowMs: number;
+-}) => {
+-  const { data, error } = await supabaseAdmin.rpc('consume_request_rate_limit', {
+-    p_client_key: clientKey,
+-    p_max_requests: maxRequests,
+-    p_window_seconds: Math.ceil(windowMs / 1000)
+-  });
+-
+-  if (error) {
+-    throw error;
+-  }
+-
+-  return data === true;
+-};
+diff --git a/src/lib/server/requests.ts b/src/lib/server/requests.ts
+deleted file mode 100644
+index cc1163e..0000000
+--- a/src/lib/server/requests.ts
++++ /dev/null
+@@ -1,106 +0,0 @@
+-import type { Database } from '$lib/server/database.types';
+-import { UserFacingError } from '$lib/server/errors';
+-import { fetchSupabasePages } from '$lib/server/pagination';
+-import { supabaseAdmin } from '$lib/server/supabase';
+-import { type RequestDecision, type RequestStatus, type SongLanguage, type SongRequest } from '$lib/types';
+-
+-type RequestRow = Pick<
+-  Database['public']['Tables']['requests']['Row'],
+-  | 'id'
+-  | 'song_title'
+-  | 'artist'
+-  | 'language'
+-  | 'message'
+-  | 'requester_name'
+-  | 'status'
+-  | 'matched_song_id'
+-  | 'created_at'
+->;
+-
+-const mapRequestRow = (row: RequestRow): SongRequest => ({
+-  id: row.id,
+-  songTitle: row.song_title,
+-  artist: row.artist,
+-  language: row.language,
+-  message: row.message,
+-  requesterName: row.requester_name,
+-  status: row.status,
+-  matchedSongId: row.matched_song_id,
+-  createdAt: row.created_at
+-});
+-
+-export const listRequests = async (): Promise<SongRequest[]> => {
+-  const rows = await fetchSupabasePages<RequestRow>((from, to) =>
+-    supabaseAdmin
+-      .from('requests')
+-      .select('id, song_title, artist, language, message, requester_name, status, matched_song_id, created_at')
+-      .order('created_at', { ascending: false })
+-      .order('id', { ascending: false })
+-      .range(from, to)
+-  );
+-
+-  return rows.map(mapRequestRow);
+-};
+-
+-export const createSongRequest = async ({
+-  songTitle,
+-  artist,
+-  language,
+-  message,
+-  requesterName
+-}: {
+-  songTitle: string;
+-  artist: string;
+-  language: SongLanguage;
+-  message: string;
+-  requesterName: string | null;
+-}) => {
+-  const { error } = await supabaseAdmin.rpc('create_song_request', {
+-    p_song_title: songTitle,
+-    p_artist: artist,
+-    p_language: language,
+-    p_message: message,
+-    p_requester_name: requesterName ?? ''
+-  });
+-
+-  if (error) {
+-    throw error;
+-  }
+-};
+-
+-export const updateRequestStatus = async ({ id, status }: { id: string; status: RequestDecision }) => {
+-  const supabase = supabaseAdmin;
+-
+-  if (status === 'accepted') {
+-    const { error } = await supabase.rpc('accept_song_request', {
+-      request_id: id
+-    });
+-
+-    if (error) {
+-      if (error.code === 'P0001') {
+-        throw new UserFacingError(error.message);
+-      }
+-
+-      throw error;
+-    }
+-
+-    return;
+-  }
+-
+-  const { count, error } = await supabase
+-    .from('requests')
+-    .update({ status }, { count: 'exact' })
+-    .eq('id', id)
+-    .eq('status', 'pending');
+-
+-  if (error) {
+-    throw error;
+-  }
+-
+-  if (count === 0) {
+-    throw new UserFacingError('这个愿望已经处理过。');
+-  }
+-};
+-
+-export const countPendingRequests = (requests: SongRequest[]) =>
+-  requests.filter((item) => item.status === 'pending').length;
+diff --git a/src/lib/status-styles.ts b/src/lib/status-styles.ts
+index 023bf16..7ff6feb 100644
+--- a/src/lib/status-styles.ts
++++ b/src/lib/status-styles.ts
+@@ -1,13 +1,7 @@
+-import type { RequestStatus, SongStatus } from '$lib/types';
++import type { SongStatus } from '$lib/types';
+ 
+ export const songStatusClasses: Record<SongStatus, string> = {
+   ready: 'border-[var(--color-success-border)] bg-[var(--color-success-bg)] text-[var(--color-success-text)]',
+   learning: 'border-[var(--color-accent-border-soft)] bg-[var(--color-accent-bg-soft)] text-[var(--color-accent)]',
+   resting: 'border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]'
+ };
+-
+-export const requestStatusClasses: Record<RequestStatus, string> = {
+-  pending: 'border-[var(--color-accent-border-soft)] bg-[var(--color-accent-bg-soft)] text-[var(--color-accent)]',
+-  accepted: 'border-[var(--color-success-border)] bg-[var(--color-success-bg)] text-[var(--color-success-text)]',
+-  refused: 'border-[var(--color-border)] bg-[var(--color-surface-muted)] text-[var(--color-text-secondary)]'
+-};
+diff --git a/src/lib/types.ts b/src/lib/types.ts
+index d8ca473..cccb525 100644
+--- a/src/lib/types.ts
++++ b/src/lib/types.ts
+@@ -1,14 +1,9 @@
+ export const songStatusOptions = ['ready', 'learning', 'resting'] as const;
+ export type SongStatus = (typeof songStatusOptions)[number];
+ 
+-export const songLanguageOptions = ['中文', '英语', '日语', '韩语','其他'] as const;
++export const songLanguageOptions = ['中文', '英语', '日语', '韩语', '其他'] as const;
+ export type SongLanguage = (typeof songLanguageOptions)[number];
+ 
+-export const requestStatusOptions = ['pending', 'accepted', 'refused'] as const;
+-export type RequestStatus = (typeof requestStatusOptions)[number];
+-export const requestDecisionOptions = ['accepted', 'refused'] as const satisfies readonly RequestStatus[];
+-export type RequestDecision = (typeof requestDecisionOptions)[number];
+-
+ export interface Song {
+   id: string;
+   title: string;
+@@ -19,22 +14,9 @@ export interface Song {
+   isPublic: boolean;
+ }
+ 
+-export interface SongRequest {
+-  id: string;
+-  songTitle: string;
+-  artist: string;
+-  language: SongLanguage;
+-  message: string;
+-  requesterName: string | null;
+-  status: RequestStatus;
+-  matchedSongId: string | null;
+-  createdAt: string;
+-}
+-
+ export interface CatalogStats {
+   totalSongs: number;
+   publicSongs: number;
+-  pendingRequests: number;
+ }
+ 
+ export interface PageSettings {
+@@ -52,7 +34,6 @@ export interface PublicCatalog {
+ 
+ export interface AdminDashboardData {
+   songs: Song[];
+-  requests: SongRequest[];
+   overview: CatalogStats;
+   settings: PageSettings;
+ }
+@@ -68,28 +49,8 @@ export interface ImportPreview {
+   }>;
+ }
+ 
+-export interface RequestFormValues {
+-  songInput: string;
+-  songTitle: string;
+-  artist: string;
+-  language: string;
+-  message: string;
+-  requesterName: string;
+-}
+-
+-export type RequestFormResult =
+-  | { kind: 'parsed'; message: string; values: RequestFormValues }
+-  | { kind: 'submitted'; message: string }
+-  | { kind: 'error'; error: string; values: RequestFormValues };
+-
+ export const songStatusLabels: Record<SongStatus, string> = {
+   ready: '可唱',
+   learning: '学习中',
+   resting: '暂不开放'
+ };
+-
+-export const requestStatusLabels: Record<RequestStatus, string> = {
+-  pending: '待处理',
+-  accepted: '已接受',
+-  refused: '已拒绝'
+-};
+diff --git a/src/lib/validators.ts b/src/lib/validators.ts
+index cf3a4a2..a3c55d9 100644
+--- a/src/lib/validators.ts
++++ b/src/lib/validators.ts
+@@ -1,6 +1,6 @@
+ import { z } from 'zod';
+ 
+-import { requestDecisionOptions, songLanguageOptions, songStatusOptions } from '$lib/types';
++import { songLanguageOptions, songStatusOptions } from '$lib/types';
+ 
+ const maxTagCount = 8;
+ const maxArtistNameLength = 300;
+@@ -19,20 +19,6 @@ const tagsInputSchema = z
+   .transform(csvToTags)
+   .refine((tags) => tags.length <= maxTagCount, `标签最多 ${maxTagCount} 个。`);
+ 
+-export const requestSchema = z.object({
+-  songTitle: z.string().trim().min(1, '请填写歌曲名。').max(120, '歌曲名过长。'),
+-  artist: z.string().trim().max(maxArtistNameLength, artistNameMaxMessage),
+-  language: z.enum(songLanguageOptions, {
+-    error: '请选择有效语言。'
+-  }),
+-  message: z.string().trim().min(1, '请填写留言。').max(300, '留言请控制在 300 字以内。'),
+-  requesterName: z
+-    .string()
+-    .trim()
+-    .max(40, '昵称请控制在 40 字以内。')
+-    .transform((value) => value || null)
+-});
+-
+ export const songSchema = z
+   .object({
+     id: z
+@@ -100,10 +86,3 @@ export const pageSettingsSchema = z.object({
+       }
+     }, '请填写以 http:// 或 https:// 开头的有效链接。')
+ });
+-
+-export const requestDecisionSchema = z.object({
+-  id: z.string().trim().min(1, '请求 ID 缺失。'),
+-  status: z.enum(requestDecisionOptions, {
+-    error: '请选择 Accept 或 Refuse。'
+-  })
+-});
+diff --git a/src/routes/+layout.svelte b/src/routes/+layout.svelte
+index b1ac07b..0f3caf5 100644
+--- a/src/routes/+layout.svelte
++++ b/src/routes/+layout.svelte
+@@ -14,7 +14,7 @@
+ 
+ <svelte:head>
+   <title>QingKong Songlist</title>
+-  <meta name="description" content="单主播 VTuber 歌单站，支持公开歌单展示、搜索筛选、愿望单提交与后台管理。" />
++  <meta name="description" content="单主播 VTuber 歌单站，支持公开歌单展示、搜索筛选与后台管理。" />
+ </svelte:head>
+ 
+ <div class="flex min-h-screen flex-col">
+diff --git a/src/routes/+page.server.ts b/src/routes/+page.server.ts
+index 7fae544..9ec0e64 100644
+--- a/src/routes/+page.server.ts
++++ b/src/routes/+page.server.ts
+@@ -1,115 +1,7 @@
+-import { createHash } from 'node:crypto';
+-
+-import { fail } from '@sveltejs/kit';
+-
+-import { inferSongLanguage } from '$lib/language';
+ import { getPublicCatalog } from '$lib/server/catalog';
+-import { getErrorMessage, getValidationMessage } from '$lib/server/errors';
+-import { requestFormValuesSchema } from '$lib/server/form-schemas';
+-import { fetchNeteaseSong } from '$lib/server/netease';
+-import { consumeRequestRateLimit } from '$lib/server/rate-limit';
+-import { createSongRequest } from '$lib/server/requests';
+-import { requestSchema, songPreviewSchema } from '$lib/validators';
+-
+-import type { Actions, PageServerLoad } from './$types';
+-
+-const requestWindowMs = 10 * 60 * 1000;
+-const maxRequestsPerWindow = 5;
+-const rateLimitMessage = '提交过于频繁，请稍后再试。';
+ 
+-const createRateLimitKey = (clientId: string) => createHash('sha256').update(clientId).digest('hex');
+-
+-const consumePublicActionRateLimit = (clientAddress: string) =>
+-  consumeRequestRateLimit({
+-    clientKey: createRateLimitKey(clientAddress),
+-    maxRequests: maxRequestsPerWindow,
+-    windowMs: requestWindowMs
+-  });
++import type { PageServerLoad } from './$types';
+ 
+ export const load: PageServerLoad = async () => ({
+   catalog: await getPublicCatalog()
+ });
+-
+-export const actions: Actions = {
+-  parseRequestSong: async ({ request, getClientAddress }) => {
+-    const formData = await request.formData();
+-    const rawValues = requestFormValuesSchema.parse(formData);
+-    const parsed = songPreviewSchema.safeParse(rawValues);
+-
+-    if (!parsed.success) {
+-      return fail(400, {
+-        kind: 'error' as const,
+-        error: getValidationMessage(parsed.error),
+-        values: rawValues
+-      });
+-    }
+-
+-    if (!(await consumePublicActionRateLimit(getClientAddress()))) {
+-      return fail(429, {
+-        kind: 'error' as const,
+-        error: rateLimitMessage,
+-        values: rawValues
+-      });
+-    }
+-
+-    try {
+-      const song = await fetchNeteaseSong(parsed.data.songInput);
+-
+-      return {
+-        kind: 'parsed' as const,
+-        message: '已解析单曲，可补充留言后提交。',
+-        values: {
+-          ...rawValues,
+-          songInput: parsed.data.songInput,
+-          songTitle: song.title,
+-          artist: song.artist,
+-          language: inferSongLanguage(song.title, song.artist)
+-        }
+-      };
+-    } catch (error) {
+-      return fail(500, {
+-        kind: 'error' as const,
+-        error: getErrorMessage(error),
+-        values: rawValues
+-      });
+-    }
+-  },
+-
+-  submitRequest: async ({ request, getClientAddress }) => {
+-    const formData = await request.formData();
+-    const rawValues = requestFormValuesSchema.parse(formData);
+-
+-    const parsed = requestSchema.safeParse(rawValues);
+-
+-    if (!parsed.success) {
+-      return fail(400, {
+-        kind: 'error' as const,
+-        error: getValidationMessage(parsed.error),
+-        values: rawValues
+-      });
+-    }
+-
+-    if (!(await consumePublicActionRateLimit(getClientAddress()))) {
+-      return fail(429, {
+-        kind: 'error' as const,
+-        error: rateLimitMessage,
+-        values: rawValues
+-      });
+-    }
+-
+-    try {
+-      await createSongRequest(parsed.data);
+-    } catch (error) {
+-      return fail(500, {
+-        kind: 'error' as const,
+-        error: getErrorMessage(error),
+-        values: rawValues
+-      });
+-    }
+-
+-    return {
+-      kind: 'submitted' as const,
+-      message: '愿望已提交，主播稍后会在后台处理。'
+-    };
+-  }
+-};
+diff --git a/src/routes/+page.svelte b/src/routes/+page.svelte
+index 903ee93..a37a985 100644
+--- a/src/routes/+page.svelte
++++ b/src/routes/+page.svelte
+@@ -1,14 +1,13 @@
+ <script lang="ts">
+   import FilterPanel from '$lib/components/public/FilterPanel.svelte';
+   import Hero from '$lib/components/public/Hero.svelte';
+-  import RequestForm from '$lib/components/public/RequestForm.svelte';
+   import SongTable from '$lib/components/public/SongTable.svelte';
+   import { matchesSongKeyword } from '$lib/songs';
+   import { type SongLanguage, type SongStatus } from '$lib/types';
+ 
+-  import type { ActionData, PageData } from './$types';
++  import type { PageData } from './$types';
+ 
+-  let { data, form }: { data: PageData; form?: ActionData } = $props();
++  let { data }: { data: PageData } = $props();
+ 
+   let query = $state('');
+   let selectedLanguage = $state<'all' | SongLanguage>('all');
+@@ -46,6 +45,4 @@
+ 
+     <SongTable songs={filteredSongs} />
+   </section>
+-
+-  <RequestForm {form} />
+ </div>
+diff --git a/src/routes/admin/+page.server.ts b/src/routes/admin/+page.server.ts
+index 1f320e7..5da86bd 100644
+--- a/src/routes/admin/+page.server.ts
++++ b/src/routes/admin/+page.server.ts
+@@ -12,12 +12,10 @@ import {
+   playlistImportPayloadSchema,
+   playlistPreviewFormValuesSchema,
+   profileFormSchema,
+-  requestDecisionFormSchema,
+   songFormSchema,
+   songPreviewFormValuesSchema
+ } from '$lib/server/form-schemas';
+ import { fetchNeteasePlaylistSongs, fetchNeteaseSong } from '$lib/server/netease';
+-import { updateRequestStatus } from '$lib/server/requests';
+ import { pageSettingsKeys, saveSettingImage, saveSettings } from '$lib/server/settings';
+ import {
+   bulkDeleteSongs,
+@@ -234,31 +232,6 @@ export const actions: Actions = {
+     }
+   },
+ 
+-  updateRequestStatus: async ({ request }) => {
+-    const parsed = requestDecisionFormSchema.safeParse(await request.formData());
+-
+-    if (!parsed.success) {
+-      return fail(400, {
+-        kind: 'error' as const,
+-        adminError: getValidationMessage(parsed.error)
+-      });
+-    }
+-
+-    try {
+-      await updateRequestStatus(parsed.data);
+-    } catch (error) {
+-      return fail(500, {
+-        kind: 'error' as const,
+-        adminError: getErrorMessage(error)
+-      });
+-    }
+-
+-    return {
+-      kind: 'success' as const,
+-      adminMessage: '愿望状态已更新。'
+-    };
+-  },
+-
+   resetDatabase: async () => {
+     try {
+       await resetSonglistDatabase();
+diff --git a/src/routes/admin/+page.svelte b/src/routes/admin/+page.svelte
+index f998328..564c009 100644
+--- a/src/routes/admin/+page.svelte
++++ b/src/routes/admin/+page.svelte
+@@ -2,12 +2,10 @@
+   import AddSongPanel from '$lib/components/admin/AddSongPanel.svelte';
+   import NeteaseImportModal from '$lib/components/admin/NeteaseImportModal.svelte';
+   import OverviewCard from '$lib/components/admin/OverviewCard.svelte';
+-  import RequestListCard from '$lib/components/admin/RequestListCard.svelte';
+   import SettingsModal from '$lib/components/admin/SettingsModal.svelte';
+   import SongListCard from '$lib/components/admin/SongListCard.svelte';
+   import { hasAdminMessage, hasImportPreview, hasToastableError, startsOnNeteasePanel } from '$lib/admin/result';
+-  import { Tabs } from 'bits-ui';
+-  import { onMount, untrack } from 'svelte';
++  import { untrack } from 'svelte';
+   import { toast } from 'svelte-sonner';
+ 
+   import type { PageData } from './$types';
+@@ -15,20 +13,11 @@
+   let { data, form }: { data: PageData; form?: import('$lib/admin/result').AdminActionResult | null } = $props();
+   let importModalDismissed = $state(true);
+   let settingsModalOpen = $state(false);
+-  let activeTab = $state('songs');
+-  let syncedHashTab = 'songs';
+   let addPanelActive = $state(untrack(() => (startsOnNeteasePanel(form) ? 'netease' : 'manual')));
+ 
+   const settingsError = $derived(form?.kind === 'profile-error' ? form.adminError : undefined);
+   const importError = $derived(form?.kind === 'preview-import-error' ? form.adminError : undefined);
+ 
+-  onMount(() => {
+-    if (window.location.hash === '#requests') {
+-      activeTab = 'requests';
+-      syncedHashTab = 'requests';
+-    }
+-  });
+-
+   $effect(() => {
+     if (hasAdminMessage(form)) toast.success(form.adminMessage);
+     if (hasToastableError(form)) toast.error(form.adminError);
+@@ -45,13 +34,6 @@
+       importModalDismissed = false;
+     }
+   });
+-
+-  $effect(() => {
+-    if (activeTab !== syncedHashTab) {
+-      syncedHashTab = activeTab;
+-      window.history.replaceState(null, '', `#${activeTab}`);
+-    }
+-  });
+ </script>
+ 
+ <svelte:head>
+@@ -61,25 +43,10 @@
+ <div class="space-y-6">
+   <OverviewCard overview={data.dashboard.overview} onOpenSettings={() => (settingsModalOpen = true)} />
+ 
+-  <Tabs.Root bind:value={activeTab} class="space-y-5">
+-    <Tabs.List class="admin-tabs-list inline-flex">
+-      <Tabs.Trigger value="songs" class="admin-tab-trigger">
+-        歌曲 <span class="admin-tab-count">{data.dashboard.songs.length}</span>
+-      </Tabs.Trigger>
+-      <Tabs.Trigger value="requests" class="admin-tab-trigger">
+-        愿望单 <span class="admin-tab-count">{data.dashboard.requests.length}</span>
+-      </Tabs.Trigger>
+-    </Tabs.List>
+-
+-    <Tabs.Content value="songs" class="grid items-start gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
+-      <AddSongPanel bind:active={addPanelActive} {form} />
+-      <SongListCard songs={data.dashboard.songs} />
+-    </Tabs.Content>
+-
+-    <Tabs.Content value="requests">
+-      <RequestListCard requests={data.dashboard.requests} />
+-    </Tabs.Content>
+-  </Tabs.Root>
++  <div class="grid items-start gap-6 xl:grid-cols-[420px_minmax(0,1fr)]">
++    <AddSongPanel bind:active={addPanelActive} {form} />
++    <SongListCard songs={data.dashboard.songs} />
++  </div>
+ </div>
+ 
+ <SettingsModal settings={data.dashboard.settings} adminError={settingsError} bind:open={settingsModalOpen} />
+diff --git a/src/styles/interactions.css b/src/styles/interactions.css
+index 2c9d282..8b88765 100644
+--- a/src/styles/interactions.css
++++ b/src/styles/interactions.css
+@@ -198,40 +198,6 @@
+   }
+ }
+ 
+-.request-success {
+-  display: flex;
+-  flex-direction: column;
+-  align-items: center;
+-  padding: 2.75rem 1.5rem;
+-  border-radius: 22px;
+-  border: 1px solid var(--color-success-border);
+-  background: var(--color-success-bg);
+-  text-align: center;
+-  animation: request-success-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1);
+-}
+-
+-.request-success-icon {
+-  display: inline-flex;
+-  align-items: center;
+-  justify-content: center;
+-  width: 3.25rem;
+-  height: 3.25rem;
+-  border-radius: 9999px;
+-  background: var(--color-success-bg);
+-  color: var(--color-success-text);
+-}
+-
+-@keyframes request-success-in {
+-  from {
+-    opacity: 0;
+-    transform: translateY(6px) scale(0.98);
+-  }
+-  to {
+-    opacity: 1;
+-    transform: translateY(0) scale(1);
+-  }
+-}
+-
+ img {
+   max-width: 100%;
+   display: block;
+diff --git a/src/styles/public.css b/src/styles/public.css
+index a97ec14..e675ba3 100644
+--- a/src/styles/public.css
++++ b/src/styles/public.css
+@@ -317,10 +317,3 @@
+     padding: 1.75rem;
+   }
+ }
+-
+-.netease-block {
+-  border-radius: 18px;
+-  border: 1px solid var(--color-border-soft);
+-  background: var(--color-surface-muted);
+-  padding: 1rem 1.25rem;
+-}
