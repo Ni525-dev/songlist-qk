@@ -53,7 +53,7 @@
         <a href="/" class="button button-primary button-small">公开歌单</a>
       {/if}
 
-      {#if !isAdminPage}
+      {#if !isAdminPage && isAdmin}
         {#if isAdmin}
           <a href="/admin" class="button button-primary button-small">后台管理</a>
         {:else}
