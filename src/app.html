@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f7f8f8" />
+    <meta name="theme-color" content="#fff5f8" />
     <script>
       (() => {
         const themeColorMeta = document.querySelector('meta[name="theme-color"]');
         const applyTheme = (isDark) => {
           document.documentElement.classList.toggle('dark', isDark);
-          themeColorMeta?.setAttribute('content', isDark ? '#090b10' : '#f7f8f8');
+          themeColorMeta?.setAttribute('content', isDark ? '#090b10' : '#fff5f8');
         };
 
         try {
