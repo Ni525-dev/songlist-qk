@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { defaultHeroTagline } from '$lib/config';
   import type { PublicCatalog } from '$lib/types';
 
   let { catalog }: { catalog: PublicCatalog } = $props();
@@ -41,10 +40,6 @@
     <h1 class="mt-7 text-4xl font-semibold tracking-tight text-[var(--color-text)] lg:text-5xl">
       {catalog.settings.heroTitle}
     </h1>
-
-    <p class="mt-3 max-w-xl text-sm text-[var(--color-text-secondary)] lg:text-base">
-      {defaultHeroTagline}
-    </p>
 
     <dl class="hero-stats mt-10">
       <div class="hero-stat">
