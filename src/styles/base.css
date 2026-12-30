@@ -380,3 +380,30 @@ select {
     padding: 1.75rem;
   }
 }
+/* ===== 粉色白天主题：覆盖上面的默认配色，暗色模式不受影响 ===== */
+:root:not(.dark) {
+  --color-page: #fff5f8;
+  --color-surface: #ffffff;
+  --color-surface-overlay: rgb(255 255 255 / 0.9);
+  --color-surface-muted: #fdeef4;
+  --color-border: #eec3d3;
+  --color-border-soft: #f7dae4;
+  --color-avatar-ring: #ffffff;
+  --color-text: #2e1d26;
+  --color-text-secondary: #6a505c;
+  --color-text-muted: #8c6675;
+  --color-accent-rgb: 194 24 91;
+  --color-accent: #c2185b;
+  --color-accent-hover: #d2336e;
+  --color-accent-border-soft: rgb(var(--color-accent-rgb) / 0.3);
+  --color-accent-bg-soft: rgb(var(--color-accent-rgb) / 0.1);
+  --color-accent-surface-border: rgb(var(--color-accent-rgb) / 0.25);
+  --color-accent-surface-bg: rgb(var(--color-accent-rgb) / 0.06);
+  --color-selection-bg: rgb(var(--color-accent-rgb) / 0.18);
+  --color-focus-ring: rgb(var(--color-accent-rgb) / 0.18);
+  --color-focus-ring-soft: rgb(var(--color-accent-rgb) / 0.15);
+  --color-page-glow: rgb(var(--color-accent-rgb) / 0.1);
+  --color-avatar-shadow: rgb(var(--color-accent-rgb) / 0.45);
+  --color-accent-glow: rgb(194 24 91 / 0.3);
+  --color-accent-glow-strong: rgb(194 24 91 / 0.45);
+}
